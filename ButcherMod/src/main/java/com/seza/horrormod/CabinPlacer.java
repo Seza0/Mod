@@ -65,8 +65,8 @@ public final class CabinPlacer {
 	private static BlockPos flattestSpot(ServerLevel level, BlockPos center) {
 		BlockPos best = null;
 		int bestScore = Integer.MAX_VALUE;
-		for (int dx = -64; dx <= 64; dx += 32) {
-			for (int dz = -64; dz <= 64; dz += 32) {
+		for (int dx = -192; dx <= 192; dx += 16) {
+			for (int dz = -192; dz <= 192; dz += 16) {
 				int x = center.getX() + dx - SIZE_X / 2;
 				int z = center.getZ() + dz - SIZE_Z / 2;
 				int min = Integer.MAX_VALUE;
@@ -74,8 +74,8 @@ public final class CabinPlacer {
 				int sum = 0;
 				int samples = 0;
 				int outside = 0;
-				for (int sx = 0; sx <= SIZE_X; sx += 8) {
-					for (int sz = 0; sz <= SIZE_Z; sz += 13) {
+				for (int sx = -4; sx <= SIZE_X + 4; sx += 8) {
+					for (int sz = -4; sz <= SIZE_Z + 4; sz += 8) {
 						int height = surface(level, x + sx, z + sz);
 						min = Math.min(min, height);
 						max = Math.max(max, height);
