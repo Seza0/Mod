@@ -24,4 +24,4 @@ rm cmd
 grep -iE "horrormod|cabin|butcher|exception|error|Done \(" server.log | head -60
 echo "--- problems ---"
 grep -iE "exception|crash-report|/ERROR\]|/FATAL\]" server.log | head -30
-grep -q "cabin was built" server.log && grep -q "Summoned new" server.log && ! grep -qE "Exception|/FATAL\]" server.log
+grep -q "cabin was built" server.log && grep -q " 0 uneven columns" server.log && grep -q "Summoned new" server.log && ! grep -qE "Exception|/FATAL\]" server.log

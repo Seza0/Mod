@@ -1,0 +1,22 @@
+{
+  "butcher.breathe": {
+    "subtitle": "subtitles.horrormod.breathe",
+    "sounds": ["horrormod:butcher/breath1", "horrormod:butcher/breath2", "horrormod:butcher/breath3"]
+  },
+  "butcher.step": {
+    "subtitle": "subtitles.horrormod.step",
+    "sounds": [{ "name": "minecraft:entity.ravager.step", "type": "event", "pitch": 0.8, "volume": 0.7 }]
+  },
+  "butcher.punch": {
+    "subtitle": "subtitles.horrormod.punch",
+    "sounds": [{ "name": "minecraft:entity.player.attack.strong", "type": "event", "pitch": 0.6 }]
+  },
+  "butcher.swing": {
+    "subtitle": "subtitles.horrormod.swing",
+    "sounds": [{ "name": "minecraft:entity.player.attack.sweep", "type": "event", "pitch": 0.5 }]
+  },
+  "butcher.roar": {
+    "subtitle": "subtitles.horrormod.roar",
+    "sounds": [{ "name": "minecraft:entity.warden.angry", "type": "event", "pitch": 0.75 }]
+  }
+}

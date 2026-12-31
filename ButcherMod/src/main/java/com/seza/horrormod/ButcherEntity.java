@@ -7,10 +7,13 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -23,6 +26,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** The butcher. In stage 1 he wanders, looks at the player and can play every animation. */
 public class ButcherEntity extends PathfinderMob implements GeoEntity {
@@ -35,8 +39,10 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 	private static final EntityDataAccessor<Boolean> RUNNING = SynchedEntityData.defineId(ButcherEntity.class, EntityDataSerializers.BOOLEAN);
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-	private Player chaseTarget;
-	private int chaseTicks;
+	/** Beyond this distance he moves up behind the player, before his chunk can stop ticking. */
+	private static final double CATCH_UP_DISTANCE = 32.0;
+
+	private Player followTarget;
 
 	public ButcherEntity(EntityType<? extends ButcherEntity> type, Level level) {
 		super(type, level);
@@ -65,28 +71,84 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 		builder.define(RUNNING, false);
 	}
 
-	/** Test helper: run at a player for a few seconds (no damage yet). */
-	public void chase(Player player, int ticks) {
-		this.chaseTarget = player;
-		this.chaseTicks = ticks;
-		this.entityData.set(RUNNING, true);
+	/** Go after a player until told to stop. Running also makes him roar. */
+	public void follow(Player player, boolean running) {
+		this.followTarget = player;
+		this.entityData.set(RUNNING, running);
+		if (running) {
+			this.playSound(ModSounds.ROAR, 1.5F, 1.0F);
+		}
+	}
+
+	public void stopFollowing() {
+		this.followTarget = null;
+		this.entityData.set(RUNNING, false);
+		this.getNavigation().stop();
+	}
+
+	public void punch() {
+		this.triggerAnim("attack", "punch");
+		this.playSound(ModSounds.PUNCH, 1.0F, 1.0F);
+	}
+
+	public void swingWeapon() {
+		this.triggerAnim("attack", "weapon");
+		this.playSound(ModSounds.SWING, 1.0F, 1.0F);
 	}
 
 	@Override
 	public void aiStep() {
 		super.aiStep();
-		if (!this.level().isClientSide() && this.chaseTicks > 0) {
-			this.chaseTicks--;
-			if (this.chaseTicks == 0 || this.chaseTarget == null || !this.chaseTarget.isAlive()) {
-				this.chaseTicks = 0;
-				this.entityData.set(RUNNING, false);
+		if (this.level() instanceof ServerLevel level && this.followTarget != null) {
+			if (!this.followTarget.isAlive() || this.followTarget.level() != level) {
+				this.stopFollowing();
+				return;
+			}
+			double distance = this.distanceTo(this.followTarget);
+			if (distance > CATCH_UP_DISTANCE) {
+				this.catchUp(level, this.followTarget);
+			} else if (distance < 2.0) {
 				this.getNavigation().stop();
-			} else if (this.distanceTo(this.chaseTarget) < 2.0F) {
-				this.getNavigation().stop();
-			} else {
-				this.getNavigation().moveTo(this.chaseTarget, 1.5);
+			} else if (this.tickCount % 5 == 0) {
+				this.getNavigation().moveTo(this.followTarget, this.entityData.get(RUNNING) ? 1.5 : 1.0);
 			}
 		}
+	}
+
+	/** Reappears behind the player, out of view, on solid ground with room to stand. */
+	private void catchUp(ServerLevel level, Player player) {
+		for (int attempt = 0; attempt < 24; attempt++) {
+			double angle = Math.toRadians(player.getYRot() + 180.0F + (this.random.nextFloat() - 0.5F) * 120.0F);
+			double range = 18.0 + this.random.nextDouble() * 8.0;
+			int x = Mth.floor(player.getX() - Math.sin(angle) * range);
+			int z = Mth.floor(player.getZ() + Math.cos(angle) * range);
+			for (int dy = 8; dy >= -8; dy--) {
+				BlockPos pos = new BlockPos(x, player.getBlockY() + dy, z);
+				if (!level.getBlockState(pos.below()).isSolid() || !level.getFluidState(pos).isEmpty()) {
+					continue;
+				}
+				if (level.noCollision(this, this.getDimensions(this.getPose()).makeBoundingBox(x + 0.5, pos.getY(), z + 0.5))) {
+					this.getNavigation().stop();
+					this.teleportTo(x + 0.5, pos.getY(), z + 0.5);
+					return;
+				}
+			}
+		}
+	}
+
+	@Override
+	protected SoundEvent getAmbientSound() {
+		return ModSounds.BREATHE;
+	}
+
+	@Override
+	public int getAmbientSoundInterval() {
+		return 60;
+	}
+
+	@Override
+	protected void playStepSound(BlockPos pos, BlockState state) {
+		this.playSound(ModSounds.STEP, this.entityData.get(RUNNING) ? 0.8F : 0.4F, 1.0F);
 	}
 
 	/** He cannot be killed. Only /kill and the void still work. */

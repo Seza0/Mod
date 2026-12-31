@@ -1,3 +1,8 @@
 {
-  "entity.horrormod.butcher": "The Butcher"
+  "entity.horrormod.butcher": "The Butcher",
+  "subtitles.horrormod.breathe": "Heavy breathing",
+  "subtitles.horrormod.step": "Heavy footsteps",
+  "subtitles.horrormod.punch": "The Butcher punches",
+  "subtitles.horrormod.swing": "The Butcher swings",
+  "subtitles.horrormod.roar": "The Butcher roars"
 }

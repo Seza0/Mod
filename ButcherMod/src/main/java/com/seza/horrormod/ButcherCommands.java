@@ -7,13 +7,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/** Testing commands: /butcher cabin | spawn | chase | punch | weapon */
+/** Testing commands: /butcher cabin | flatten | spawn | follow | chase | stop | punch | weapon */
 public final class ButcherCommands {
 	private ButcherCommands() {
 	}
@@ -23,9 +24,24 @@ public final class ButcherCommands {
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("cabin").executes(ButcherCommands::cabin))
 				.then(Commands.literal("spawn").executes(ButcherCommands::spawn))
-				.then(Commands.literal("chase").executes(context -> forNearby(context, (butcher, player) -> butcher.chase(player, 200))))
-				.then(Commands.literal("punch").executes(context -> forNearby(context, (butcher, player) -> butcher.triggerAnim("attack", "punch"))))
-				.then(Commands.literal("weapon").executes(context -> forNearby(context, (butcher, player) -> butcher.triggerAnim("attack", "weapon")))));
+				.then(Commands.literal("flatten").executes(ButcherCommands::flatten))
+				.then(Commands.literal("follow").executes(context -> forNearby(context, (butcher, player) -> butcher.follow(player, false))))
+				.then(Commands.literal("chase").executes(context -> forNearby(context, (butcher, player) -> butcher.follow(player, true))))
+				.then(Commands.literal("stop").executes(context -> forNearby(context, (butcher, player) -> butcher.stopFollowing())))
+				.then(Commands.literal("punch").executes(context -> forNearby(context, (butcher, player) -> butcher.punch())))
+				.then(Commands.literal("weapon").executes(context -> forNearby(context, (butcher, player) -> butcher.swingWeapon()))));
+	}
+
+	private static int flatten(CommandContext<CommandSourceStack> context) {
+		ServerLevel level = context.getSource().getServer().overworld();
+		CabinData data = level.getDataStorage().computeIfAbsent(CabinData.TYPE);
+		if (!data.placed()) {
+			context.getSource().sendFailure(Component.literal("There is no cabin in this world."));
+			return 0;
+		}
+		CabinPlacer.flatten(level, data.origin());
+		context.getSource().sendSuccess(() -> Component.literal("Flattened the ground around the cabin."), true);
+		return 1;
 	}
 
 	private static int cabin(CommandContext<CommandSourceStack> context) {

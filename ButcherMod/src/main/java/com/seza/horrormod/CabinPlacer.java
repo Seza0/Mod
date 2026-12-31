@@ -3,7 +3,10 @@ package com.seza.horrormod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -50,15 +53,69 @@ public final class CabinPlacer {
 		template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(), 2);
 		data.markPlaced(origin);
 		HorrorMod.LOGGER.info("The butcher's cabin was built at {}", origin);
-		// Lets the log show whether the house sits level with the land around it.
-		int houseGround = origin.getY() + GROUND_LAYER;
-		for (int[] offset : new int[][] {{-3, 13}, {SIZE_X + 2, 13}, {16, -3}, {16, SIZE_Z + 2}}) {
-			int x = origin.getX() + offset[0];
-			int z = origin.getZ() + offset[1];
-			level.getChunk(x >> 4, z >> 4);
-			int land = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1;
-			HorrorMod.LOGGER.info("cabin ground check: house ground y={}, land beside it y={}", houseGround, land);
+		flatten(level, origin);
+	}
+
+	/** Level ground this wide on every side of the structure. */
+	private static final int FLAT_MARGIN = 4;
+	/** Past the flat ring, the land may rise or fall one block per block for this far. */
+	private static final int SLOPE_WIDTH = 10;
+
+	/** Makes a flat ring around the cabin and steps the land beyond it, so there is no sharp wall or drop. */
+	public static void flatten(ServerLevel level, BlockPos origin) {
+		int ground = origin.getY() + GROUND_LAYER;
+		int reach = FLAT_MARGIN + SLOPE_WIDTH;
+		int uneven = 0;
+		for (int dx = -reach; dx < SIZE_X + reach; dx++) {
+			for (int dz = -reach; dz < SIZE_Z + reach; dz++) {
+				// How many blocks this column is outside the structure (0 = inside, leave it alone).
+				int outX = Math.max(0, Math.max(-dx, dx - (SIZE_X - 1)));
+				int outZ = Math.max(0, Math.max(-dz, dz - (SIZE_Z - 1)));
+				int out = Math.max(outX, outZ);
+				if (out == 0) {
+					continue;
+				}
+				int x = origin.getX() + dx;
+				int z = origin.getZ() + dz;
+				level.getChunk(x >> 4, z >> 4);
+				int allowed = Math.max(0, out - FLAT_MARGIN);
+				int land = terrainY(level, x, z);
+				int target = Math.max(ground - allowed, Math.min(ground + allowed, land));
+				// Clear hills, trees and plants above the new ground.
+				int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+				for (int y = top; y > target; y--) {
+					BlockPos pos = new BlockPos(x, y, z);
+					if (!level.getBlockState(pos).isAir()) {
+						level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+				// Fill holes and water up to the new ground.
+				for (int y = Math.min(land, target) + 1; y < target; y++) {
+					level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 2);
+				}
+				level.setBlock(new BlockPos(x, target, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+				if (out <= FLAT_MARGIN && terrainY(level, x, z) != ground) {
+					uneven++;
+				}
+			}
 		}
+		HorrorMod.LOGGER.info("cabin ground check: {} uneven columns in the flat ring", uneven);
+	}
+
+	/** Height of the highest real ground block, ignoring trees, huge mushrooms, plants and water. */
+	private static int terrainY(ServerLevel level, int x, int z) {
+		int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+		while (y > level.getMinY()) {
+			BlockState state = level.getBlockState(new BlockPos(x, y, z));
+			boolean skip = state.isAir() || state.canBeReplaced() || !state.isSolid()
+					|| state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)
+					|| state.is(Blocks.RED_MUSHROOM_BLOCK) || state.is(Blocks.BROWN_MUSHROOM_BLOCK) || state.is(Blocks.MUSHROOM_STEM);
+			if (!skip) {
+				break;
+			}
+			y--;
+		}
+		return y;
 	}
 
 	/** Tries spots around the found biome position and keeps the flattest dry one that is still dark forest. */

@@ -32,6 +32,7 @@ public class HorrorMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModSounds.init();
 		FabricDefaultAttributeRegistry.register(BUTCHER, ButcherEntity.createButcherAttributes());
 		// Place the one and only cabin of this world.
 		ServerLifecycleEvents.SERVER_STARTED.register(CabinPlacer::placeOnce);
