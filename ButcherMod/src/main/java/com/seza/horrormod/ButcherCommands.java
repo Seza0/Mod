@@ -16,7 +16,7 @@ import net.minecraft.world.phys.HitResult;
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/** Testing commands: /butcher cabin | flatten | spawn | follow | chase | stop | sit | crawl | open | mine | punch | weapon */
+/** Testing commands: /butcher cabin | flatten | spawn | follow | chase | stop | sit | crawl | open | mine | punch | weapon | bambi spawn/sit/rescue */
 public final class ButcherCommands {
 	private ButcherCommands() {
 	}
@@ -24,6 +24,10 @@ public final class ButcherCommands {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("butcher")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("bambi")
+						.then(Commands.literal("spawn").executes(ButcherCommands::spawnBambi))
+						.then(Commands.literal("sit").executes(ButcherCommands::sitBambi))
+						.then(Commands.literal("rescue").executes(ButcherCommands::rescue)))
 				.then(Commands.literal("cabin").executes(ButcherCommands::cabin))
 				.then(Commands.literal("spawn").executes(ButcherCommands::spawn))
 				.then(Commands.literal("flatten").executes(ButcherCommands::flatten))
@@ -41,6 +45,36 @@ public final class ButcherCommands {
 				})))
 				.then(Commands.literal("punch").executes(context -> forNearby(context, (butcher, player) -> butcher.punch())))
 				.then(Commands.literal("weapon").executes(context -> forNearby(context, (butcher, player) -> butcher.swingWeapon()))));
+	}
+
+	private static int spawnBambi(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		ServerPlayer player = context.getSource().getPlayerOrException();
+		BlockPos pos = player.blockPosition().relative(player.getDirection(), 2);
+		return HorrorMod.BAMBI.spawn(context.getSource().getLevel(), pos, EntitySpawnReason.COMMAND) == null ? 0 : 1;
+	}
+
+	private static int sitBambi(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		ServerPlayer player = context.getSource().getPlayerOrException();
+		List<BambiEntity> found = context.getSource().getLevel()
+				.getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(32.0));
+		found.forEach(bambi -> bambi.setSitting(!bambi.isSitting()));
+		return found.size();
+	}
+
+	/** Test of the cage rescue: you are put in the cage and Bambi comes down. */
+	private static int rescue(CommandContext<CommandSourceStack> context) {
+		ServerLevel level = context.getSource().getServer().overworld();
+		CabinData data = level.getDataStorage().computeIfAbsent(CabinData.TYPE);
+		if (!data.placed()) {
+			context.getSource().sendFailure(Component.literal("There is no cabin in this world."));
+			return 0;
+		}
+		ServerPlayer player = context.getSource().getPlayer();
+		if (player != null && player.level() != level) {
+			context.getSource().sendFailure(Component.literal("Go to the overworld first."));
+			return 0;
+		}
+		return BambiEntity.startRescue(level, data.origin(), player) ? 1 : 0;
 	}
 
 	private static int flatten(CommandContext<CommandSourceStack> context) {

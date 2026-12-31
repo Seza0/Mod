@@ -26,6 +26,14 @@ public class HorrorMod implements ModInitializer {
 					.clientTrackingRange(10)
 					.build(BUTCHER_KEY));
 
+	public static final ResourceKey<EntityType<?>> BAMBI_KEY = ResourceKey.create(Registries.ENTITY_TYPE, id("bambi"));
+	public static final EntityType<BambiEntity> BAMBI = Registry.register(BuiltInRegistries.ENTITY_TYPE, BAMBI_KEY,
+			EntityType.Builder.of(BambiEntity::new, MobCategory.MISC)
+					.sized(0.4F, 0.65F)
+					.eyeHeight(0.45F)
+					.clientTrackingRange(10)
+					.build(BAMBI_KEY));
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
@@ -34,6 +42,7 @@ public class HorrorMod implements ModInitializer {
 	public void onInitialize() {
 		ModSounds.init();
 		FabricDefaultAttributeRegistry.register(BUTCHER, ButcherEntity.createButcherAttributes());
+		FabricDefaultAttributeRegistry.register(BAMBI, BambiEntity.createBambiAttributes());
 		// Place the one and only cabin of this world.
 		ServerLifecycleEvents.SERVER_STARTED.register(CabinPlacer::placeOnce);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> ButcherCommands.register(dispatcher));

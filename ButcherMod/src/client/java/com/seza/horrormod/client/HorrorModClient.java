@@ -12,5 +12,7 @@ public class HorrorModClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		EntityRenderers.register(HorrorMod.BUTCHER,
 				context -> new GeoEntityRenderer<ButcherEntity, LivingEntityRenderState>(context, HorrorMod.BUTCHER));
+		EntityRenderers.register(HorrorMod.BAMBI,
+				context -> new GeoEntityRenderer<com.seza.horrormod.BambiEntity, LivingEntityRenderState>(context, HorrorMod.BAMBI));
 	}
 }
