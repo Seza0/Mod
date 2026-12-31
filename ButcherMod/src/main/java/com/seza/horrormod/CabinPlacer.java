@@ -25,7 +25,7 @@ public final class CabinPlacer {
 			return;
 		}
 
-		StructureTemplate template = level.getStructureManager().get(HorrorMod.id("cabin")).orElse(null);
+		StructureTemplate template = server.getStructureTemplateManager().get(HorrorMod.id("cabin")).orElse(null);
 		if (template == null) {
 			HorrorMod.LOGGER.error("The cabin structure file is missing");
 			return;
