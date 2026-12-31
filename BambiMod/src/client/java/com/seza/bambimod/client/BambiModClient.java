@@ -27,7 +27,7 @@ public class BambiModClient implements ClientModInitializer {
 
 		KeyMapping.Category category = KeyMapping.Category.register(BambiMod.id("main"));
 		KeyMapping menu = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.bambimod.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_G, category));
+				new KeyMapping("key.bambimod.menu", InputConstants.KEY_G, category));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (menu.consumeClick()) {
 				if (client.player != null) {
