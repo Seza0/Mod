@@ -151,6 +151,7 @@ public final class CabinPlacer {
 	private static BlockPos flattestSpot(ServerLevel level, BlockPos center) {
 		BlockPos best = null;
 		long bestScore = Long.MAX_VALUE;
+		String report = "";
 		for (int dx = -288; dx <= 288; dx += 24) {
 			for (int dz = -288; dz <= 288; dz += 24) {
 				int x = center.getX() + dx - SIZE_X / 2;
@@ -187,11 +188,13 @@ public final class CabinPlacer {
 				long score = outside * 1000L + water * 3000L + (max - min) * 100L + (Math.abs(dx) + Math.abs(dz)) / 24;
 				if (score < bestScore) {
 					bestScore = score;
+					report = "forest samples outside=" + outside + ", water samples=" + water + ", height range=" + (max - min);
 					int ground = Math.round((float) sum / samples);
 					best = new BlockPos(x, ground - 1 - GROUND_LAYER, z);
 				}
 			}
 		}
+		HorrorMod.LOGGER.info("cabin spot: {}", report);
 		return best;
 	}
 
