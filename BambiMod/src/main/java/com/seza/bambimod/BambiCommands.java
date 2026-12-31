@@ -1,0 +1,38 @@
+package com.seza.bambimod;
+
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Testing commands: /bambi house | where | reset */
+public final class BambiCommands {
+	private BambiCommands() {
+	}
+
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("bambi")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("house").executes(context -> {
+					ServerPlayer player = context.getSource().getPlayerOrException();
+					// The tent's doorway ends up a few blocks in front of a player looking north.
+					BlockPos origin = player.blockPosition().offset(-5, 0, -12);
+					return HousePlacer.build(context.getSource().getLevel(), origin) ? 1 : 0;
+				}))
+				.then(Commands.literal("where").executes(context -> {
+					HouseData data = context.getSource().getServer().overworld().getDataStorage().computeIfAbsent(HouseData.TYPE);
+					String text = data.placed ? "Bambi's house: " + data.origin.toShortString() : "No house yet";
+					context.getSource().sendSuccess(() -> Component.literal(text), false);
+					return data.placed ? 1 : 0;
+				}))
+				.then(Commands.literal("reset").executes(context -> {
+					ServerPlayer player = context.getSource().getPlayerOrException();
+					var found = context.getSource().getLevel()
+							.getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(64.0));
+					found.forEach(BambiEntity::reset);
+					return found.size();
+				})));
+	}
+}

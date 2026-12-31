@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "bambimod",
+  "version": "${version}",
+  "name": "Bambi",
+  "description": "A story about a small friend who lives in a wool tent.",
+  "authors": [
+    "Seza0"
+  ],
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.seza.bambimod.BambiMod"
+    ],
+    "client": [
+      "com.seza.bambimod.client.BambiModClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "geckolib": ">=5.5.7"
+  }
+}
