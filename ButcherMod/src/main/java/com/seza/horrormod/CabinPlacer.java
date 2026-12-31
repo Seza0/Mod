@@ -72,15 +72,20 @@ public final class CabinPlacer {
 				int outX = Math.max(0, Math.max(-dx, dx - (SIZE_X - 1)));
 				int outZ = Math.max(0, Math.max(-dz, dz - (SIZE_Z - 1)));
 				int out = Math.max(outX, outZ);
-				if (out == 0) {
-					continue;
-				}
 				int x = origin.getX() + dx;
 				int z = origin.getZ() + dz;
 				level.getChunk(x >> 4, z >> 4);
+				if (out == 0) {
+					// Over the house and yard: cut away canopies and huge mushrooms that hang into the roof.
+					removeTrees(level, x, z, ground + 1);
+					continue;
+				}
 				int allowed = Math.max(0, out - FLAT_MARGIN);
 				int land = terrainY(level, x, z);
 				int target = Math.max(ground - allowed, Math.min(ground + allowed, land));
+				if (out > FLAT_MARGIN && target == land) {
+					continue; // The forest here is already fine, leave it alone.
+				}
 				// Clear hills, trees and plants above the new ground.
 				int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
 				for (int y = top; y > target; y--) {
@@ -102,6 +107,25 @@ public final class CabinPlacer {
 		HorrorMod.LOGGER.info("cabin ground check: {} uneven columns in the flat ring", uneven);
 	}
 
+	private static boolean isTree(BlockState state) {
+		return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(Blocks.RED_MUSHROOM_BLOCK)
+				|| state.is(Blocks.BROWN_MUSHROOM_BLOCK) || state.is(Blocks.MUSHROOM_STEM) || state.is(Blocks.VINE);
+	}
+
+	/** Removes tree blocks above the roof line. The house's own wooden walls and roof are kept. */
+	private static void removeTrees(ServerLevel level, int x, int z, int fromY) {
+		int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+		for (int y = fromY; y <= top; y++) {
+			BlockPos pos = new BlockPos(x, y, z);
+			BlockState state = level.getBlockState(pos);
+			boolean natural = state.is(BlockTags.LEAVES) || state.is(Blocks.RED_MUSHROOM_BLOCK) || state.is(Blocks.BROWN_MUSHROOM_BLOCK)
+					|| state.is(Blocks.MUSHROOM_STEM) || state.is(Blocks.VINE) || (y > fromY + 7 && isTree(state));
+			if (natural) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+			}
+		}
+	}
+
 	/** Height of the highest real ground block, ignoring trees, huge mushrooms, plants and water. */
 	private static int terrainY(ServerLevel level, int x, int z) {
 		int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
@@ -118,35 +142,52 @@ public final class CabinPlacer {
 		return y;
 	}
 
-	/** Tries spots around the found biome position and keeps the flattest dry one that is still dark forest. */
+	/** How much forest there has to be around the structure. */
+	private static final int FOREST_MARGIN = 32;
+
+	/**
+	 * Picks a spot deep inside the dark forest: forest on every side, no water nearby, ground as flat as possible.
+	 */
 	private static BlockPos flattestSpot(ServerLevel level, BlockPos center) {
 		BlockPos best = null;
-		int bestScore = Integer.MAX_VALUE;
-		for (int dx = -192; dx <= 192; dx += 16) {
-			for (int dz = -192; dz <= 192; dz += 16) {
+		long bestScore = Long.MAX_VALUE;
+		for (int dx = -288; dx <= 288; dx += 24) {
+			for (int dz = -288; dz <= 288; dz += 24) {
 				int x = center.getX() + dx - SIZE_X / 2;
 				int z = center.getZ() + dz - SIZE_Z / 2;
+				int outside = 0;
+				for (int sx = -FOREST_MARGIN; sx <= SIZE_X + FOREST_MARGIN; sx += 16) {
+					for (int sz = -FOREST_MARGIN; sz <= SIZE_Z + FOREST_MARGIN; sz += 15) {
+						if (!level.getBiome(new BlockPos(x + sx, level.getSeaLevel() + 8, z + sz)).is(Biomes.DARK_FOREST)) {
+							outside++;
+						}
+					}
+				}
+				// Not worth measuring the ground if this is already worse than the best spot.
+				if (outside * 1000L >= bestScore) {
+					continue;
+				}
 				int min = Integer.MAX_VALUE;
 				int max = Integer.MIN_VALUE;
 				int sum = 0;
 				int samples = 0;
-				int outside = 0;
-				for (int sx = -4; sx <= SIZE_X + 4; sx += 8) {
-					for (int sz = -4; sz <= SIZE_Z + 4; sz += 8) {
+				int water = 0;
+				for (int sx = -12; sx <= SIZE_X + 12; sx += 11) {
+					for (int sz = -12; sz <= SIZE_Z + 12; sz += 10) {
 						int height = surface(level, x + sx, z + sz);
 						min = Math.min(min, height);
 						max = Math.max(max, height);
 						sum += height;
 						samples++;
-						if (!level.getBiome(new BlockPos(x + sx, height, z + sz)).is(Biomes.DARK_FOREST)) {
-							outside++;
+						if (height <= level.getSeaLevel()) {
+							water++;
 						}
 					}
 				}
-				int ground = Math.round((float) sum / samples);
-				int score = (max - min) * 4 + outside * 3 + (min < level.getSeaLevel() ? 500 : 0);
+				long score = outside * 1000L + water * 3000L + (max - min) * 100L + (Math.abs(dx) + Math.abs(dz)) / 24;
 				if (score < bestScore) {
 					bestScore = score;
+					int ground = Math.round((float) sum / samples);
 					best = new BlockPos(x, ground - 1 - GROUND_LAYER, z);
 				}
 			}

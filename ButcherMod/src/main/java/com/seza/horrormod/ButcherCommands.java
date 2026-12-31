@@ -10,11 +10,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/** Testing commands: /butcher cabin | flatten | spawn | follow | chase | stop | punch | weapon */
+/** Testing commands: /butcher cabin | flatten | spawn | follow | chase | stop | sit | crawl | open | mine | punch | weapon */
 public final class ButcherCommands {
 	private ButcherCommands() {
 	}
@@ -28,6 +30,15 @@ public final class ButcherCommands {
 				.then(Commands.literal("follow").executes(context -> forNearby(context, (butcher, player) -> butcher.follow(player, false))))
 				.then(Commands.literal("chase").executes(context -> forNearby(context, (butcher, player) -> butcher.follow(player, true))))
 				.then(Commands.literal("stop").executes(context -> forNearby(context, (butcher, player) -> butcher.stopFollowing())))
+				.then(Commands.literal("sit").executes(context -> forNearby(context, (butcher, player) -> butcher.setSitting(!butcher.isSitting()))))
+				.then(Commands.literal("crawl").executes(context -> forNearby(context, (butcher, player) -> butcher.setCrawling(!butcher.isCrawling()))))
+				.then(Commands.literal("open").executes(context -> forNearby(context, (butcher, player) -> butcher.openNearby(context.getSource().getLevel(), false))))
+				.then(Commands.literal("mine").executes(context -> forNearby(context, (butcher, player) -> {
+					// Mine the block the player is looking at.
+					if (player.pick(24.0, 0.0F, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+						butcher.mine(hit.getBlockPos());
+					}
+				})))
 				.then(Commands.literal("punch").executes(context -> forNearby(context, (butcher, player) -> butcher.punch())))
 				.then(Commands.literal("weapon").executes(context -> forNearby(context, (butcher, player) -> butcher.swingWeapon()))));
 	}
