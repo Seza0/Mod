@@ -20,19 +20,20 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /** The butcher. In stage 1 he wanders, looks at the player and can play every animation. */
 public class ButcherEntity extends PathfinderMob implements GeoEntity {
 	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.butcher.idle");
 	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.butcher.walk");
 	private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.butcher.run");
+	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("animation.butcher.swim");
 	private static final RawAnimation PUNCH = RawAnimation.begin().thenPlay("animation.butcher.attack_punch");
 	private static final RawAnimation WEAPON = RawAnimation.begin().thenPlay("animation.butcher.attack_weapon");
 
@@ -59,7 +60,6 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 
 	@Override
 	protected void registerGoals() {
-		this.goalSelector.addGoal(0, new FloatGoal(this));
 		this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
 		this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 16.0F));
 		this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -99,6 +99,9 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	public void aiStep() {
 		super.aiStep();
+		if (!this.level().isClientSide() && this.isInWater()) {
+			this.swim();
+		}
 		if (this.level() instanceof ServerLevel level && this.followTarget != null) {
 			if (!this.followTarget.isAlive() || this.followTarget.level() != level) {
 				this.stopFollowing();
@@ -107,12 +110,44 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 			double distance = this.distanceTo(this.followTarget);
 			if (distance > CATCH_UP_DISTANCE) {
 				this.catchUp(level, this.followTarget);
+			} else if (this.isDeepInWater()) {
+				this.getNavigation().stop();
 			} else if (distance < 2.0) {
 				this.getNavigation().stop();
 			} else if (this.tickCount % 5 == 0) {
 				this.getNavigation().moveTo(this.followTarget, this.entityData.get(RUNNING) ? 1.5 : 1.0);
 			}
 		}
+	}
+
+	/** True where the water is at least two blocks deep around him, so he has to swim. */
+	private boolean isDeepInWater() {
+		if (!this.isInWater()) {
+			return false;
+		}
+		BlockPos pos = this.blockPosition();
+		return !this.level().getFluidState(pos.above()).isEmpty() || !this.level().getFluidState(pos.below()).isEmpty();
+	}
+
+	/** His own swimming: much faster than a normal mob, and he can dive after the player. */
+	private void swim() {
+		boolean headUnder = !this.level().getFluidState(this.blockPosition().above()).isEmpty();
+		Player target = this.followTarget;
+		if (target == null || this.distanceTo(target) < 2.0F) {
+			// Tread water with the upper body above the surface.
+			Vec3 motion = this.getDeltaMovement();
+			this.setDeltaMovement(motion.x * 0.8, headUnder ? 0.08 : motion.y, motion.z * 0.8);
+			return;
+		}
+		double speed = this.entityData.get(RUNNING) ? 0.28 : 0.18;
+		Vec3 direction = new Vec3(target.getX() - this.getX(), target.getY() - 1.0 - this.getY(), target.getZ() - this.getZ()).normalize();
+		Vec3 motion = this.getDeltaMovement().lerp(direction.scale(speed), 0.4);
+		// Hop up when pressing against a bank or a wall.
+		double lift = this.horizontalCollision ? 0.3 : motion.y;
+		this.setDeltaMovement(motion.x, lift, motion.z);
+		float yaw = (float) (Mth.atan2(direction.z, direction.x) * Mth.RAD_TO_DEG) - 90.0F;
+		this.setYRot(yaw);
+		this.setYBodyRot(yaw);
 	}
 
 	/** Reappears behind the player, out of view, on solid ground with room to stand. */
@@ -165,6 +200,9 @@ public class ButcherEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 		controllers.add(new AnimationController<ButcherEntity>("move", 5, test -> {
+			if (test.animatable().isDeepInWater()) {
+				return test.setAndContinue(SWIM);
+			}
 			if (!test.isMoving()) {
 				return test.setAndContinue(IDLE);
 			}
