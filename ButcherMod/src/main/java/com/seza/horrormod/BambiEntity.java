@@ -184,14 +184,20 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private void walkTo(BlockPos relative, int then) {
 		BlockPos goal = this.cabin.offset(relative);
 		Vec3 spot = Vec3.atBottomCenterOf(goal);
-		if (this.position().distanceTo(spot) < 0.8) {
+		double dx = spot.x - this.getX();
+		double dz = spot.z - this.getZ();
+		double flat = Math.sqrt(dx * dx + dz * dz);
+		if (flat < 1.2 && Math.abs(spot.y - this.getY()) < 1.2) {
 			this.getNavigation().stop();
 			this.next(then);
 		} else if (this.time > 240) {
-			HorrorMod.LOGGER.warn("bambi: could not walk to {}, moved there from {}", goal, this.blockPosition());
+			HorrorMod.LOGGER.warn("bambi: could not walk to {}, moved there from {}", goal, this.position());
 			this.getNavigation().stop();
 			this.teleportTo(spot.x, spot.y, spot.z);
 			this.next(then);
+		} else if (flat < 2.0 && this.getNavigation().isDone()) {
+			// The path ends a little short: take the last step directly.
+			this.getMoveControl().setWantedPosition(spot.x, spot.y, spot.z, 0.8);
 		} else if (this.time % 10 == 1) {
 			this.getNavigation().moveTo(spot.x, spot.y, spot.z, 0.8);
 		}
