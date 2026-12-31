@@ -4,7 +4,7 @@ set -u
 mkdir -p run
 echo "eula=true" > run/eula.txt
 printf 'level-seed=%s\nonline-mode=false\n' "$1" > run/server.properties
-rm -rf run/world
+rm -rf run/world server.log cmd
 mkfifo cmd
 ./gradlew runServer --console=plain < cmd > server.log 2>&1 &
 pid=$!
@@ -22,4 +22,6 @@ exec 3>&-
 wait $pid
 rm cmd
 grep -iE "horrormod|cabin|butcher|exception|error|Done \(" server.log | head -60
-grep -q "cabin was built" server.log && ! grep -qiE "Exception|Crash" server.log
+echo "--- problems ---"
+grep -iE "exception|crash-report|/ERROR\]|/FATAL\]" server.log | head -30
+grep -q "cabin was built" server.log && grep -q "Summoned new" server.log && ! grep -qE "Exception|/FATAL\]" server.log

@@ -50,6 +50,15 @@ public final class CabinPlacer {
 		template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(), 2);
 		data.markPlaced(origin);
 		HorrorMod.LOGGER.info("The butcher's cabin was built at {}", origin);
+		// Lets the log show whether the house sits level with the land around it.
+		int houseGround = origin.getY() + GROUND_LAYER;
+		for (int[] offset : new int[][] {{-3, 13}, {SIZE_X + 2, 13}, {16, -3}, {16, SIZE_Z + 2}}) {
+			int x = origin.getX() + offset[0];
+			int z = origin.getZ() + offset[1];
+			level.getChunk(x >> 4, z >> 4);
+			int land = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1;
+			HorrorMod.LOGGER.info("cabin ground check: house ground y={}, land beside it y={}", houseGround, land);
+		}
 	}
 
 	/** Tries spots around the found biome position and keeps the flattest dry one that is still dark forest. */

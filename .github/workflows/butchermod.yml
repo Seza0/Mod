@@ -21,4 +21,4 @@ jobs:
           name: butcher-mod
           path: ButcherMod/build/libs/
       - name: server smoke test
-        run: ./smoke-test.sh 12345
+        run: ./smoke-test.sh 12345 && ./smoke-test.sh 987654321
