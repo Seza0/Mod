@@ -11,6 +11,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Finds a dark forest and builds the single cabin there. */
 public final class CabinPlacer {
 	/** How far the house floor layer sits above the lowest layer of the saved structure. */
@@ -34,14 +37,11 @@ public final class CabinPlacer {
 			return;
 		}
 
-		BlockPos spawn = level.getRespawnData().pos();
-		var found = level.findClosestBiome3d(biome -> biome.is(Biomes.DARK_FOREST), spawn, 6400, 32, 64);
-		if (found == null) {
-			HorrorMod.LOGGER.warn("No dark forest within 6400 blocks of spawn, no cabin in this world");
+		BlockPos origin = findSpot(level, level.getRespawnData().pos());
+		if (origin == null) {
+			HorrorMod.LOGGER.warn("No dark forest near spawn, no cabin in this world");
 			return;
 		}
-
-		BlockPos origin = flattestSpot(level, found.getFirst());
 
 		// Make sure the chunks exist before writing into them.
 		for (int cx = origin.getX() >> 4; cx <= (origin.getX() + SIZE_X) >> 4; cx++) {
@@ -144,14 +144,51 @@ public final class CabinPlacer {
 
 	/** How much forest there has to be around the structure. */
 	private static final int FOREST_MARGIN = 32;
+	/** Ground that rises or falls more than this around the house is not good enough. */
+	private static final int GOOD_HEIGHT_RANGE = 10;
 
-	/**
-	 * Picks a spot deep inside the dark forest: forest on every side, no water nearby, ground as flat as possible.
-	 */
-	private static BlockPos flattestSpot(ServerLevel level, BlockPos center) {
-		BlockPos best = null;
-		long bestScore = Long.MAX_VALUE;
-		String report = "";
+	/** Where to start looking, relative to spawn, when the nearest forest has no good spot. */
+	private static final int[][] SEARCH_FROM = {{0, 0}, {1500, 0}, {-1500, 0}, {0, 1500}, {0, -1500},
+			{3000, 3000}, {-3000, 3000}, {3000, -3000}, {-3000, -3000}};
+
+	/** The best spot found so far. */
+	private static final class Spot {
+		BlockPos origin;
+		long score = Long.MAX_VALUE;
+		int outside;
+		int water;
+		int range;
+
+		boolean good() {
+			return origin != null && outside == 0 && water == 0 && range <= GOOD_HEIGHT_RANGE;
+		}
+	}
+
+	/** Looks through one dark forest after another until it finds a spot that is good. */
+	private static BlockPos findSpot(ServerLevel level, BlockPos spawn) {
+		Spot best = new Spot();
+		List<BlockPos> searched = new ArrayList<>();
+		for (int[] offset : SEARCH_FROM) {
+			var found = level.findClosestBiome3d(biome -> biome.is(Biomes.DARK_FOREST), spawn.offset(offset[0], 0, offset[1]), 6400, 32, 64);
+			if (found == null) {
+				continue;
+			}
+			BlockPos center = found.getFirst();
+			if (searched.stream().anyMatch(other -> other.distSqr(center) < 400 * 400)) {
+				continue;
+			}
+			searched.add(center);
+			searchAround(level, center, best);
+			if (best.good()) {
+				break;
+			}
+		}
+		HorrorMod.LOGGER.info("cabin spot: forest samples outside={}, water samples={}, height range={}", best.outside, best.water, best.range);
+		return best.origin;
+	}
+
+	/** Looks for a spot with forest on every side, no water nearby and ground as flat as possible. */
+	private static void searchAround(ServerLevel level, BlockPos center, Spot best) {
 		for (int dx = -288; dx <= 288; dx += 24) {
 			for (int dz = -288; dz <= 288; dz += 24) {
 				int x = center.getX() + dx - SIZE_X / 2;
@@ -165,7 +202,7 @@ public final class CabinPlacer {
 					}
 				}
 				// Not worth measuring the ground if this is already worse than the best spot.
-				if (outside * 1000L >= bestScore) {
+				if (outside * 1000L >= best.score) {
 					continue;
 				}
 				int min = Integer.MAX_VALUE;
@@ -186,16 +223,16 @@ public final class CabinPlacer {
 					}
 				}
 				long score = outside * 1000L + water * 3000L + (max - min) * 100L + (Math.abs(dx) + Math.abs(dz)) / 24;
-				if (score < bestScore) {
-					bestScore = score;
-					report = "forest samples outside=" + outside + ", water samples=" + water + ", height range=" + (max - min);
+				if (score < best.score) {
 					int ground = Math.round((float) sum / samples);
-					best = new BlockPos(x, ground - 1 - GROUND_LAYER, z);
+					best.score = score;
+					best.outside = outside;
+					best.water = water;
+					best.range = max - min;
+					best.origin = new BlockPos(x, ground - 1 - GROUND_LAYER, z);
 				}
 			}
 		}
-		HorrorMod.LOGGER.info("cabin spot: {}", report);
-		return best;
 	}
 
 	/** Height of the first free block above the terrain, without generating the chunk. */
