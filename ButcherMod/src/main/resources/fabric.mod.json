@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "horrormod",
+  "version": "${version}",
+  "name": "The Butcher",
+  "description": "A lonely butcher waits in the dark forest.",
+  "authors": ["Seza0"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.seza.horrormod.HorrorMod"],
+    "client": ["com.seza.horrormod.client.HorrorModClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "geckolib": ">=5.5.7"
+  }
+}
