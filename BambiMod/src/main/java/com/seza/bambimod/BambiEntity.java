@@ -131,6 +131,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private long askMommyAt;
 	private Vec3 friendSpot = Vec3.ZERO;
 	private int stillTicks;
+	private int walkingTicks;
 	private int countedKill = -1;
 
 	public BambiEntity(EntityType<? extends BambiEntity> type, Level level) {
@@ -523,12 +524,13 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private boolean goTo(Vec3 spot) {
 		if (this.position().distanceTo(spot) < 0.8) {
 			this.getNavigation().stop();
+			this.walkingTicks = 0;
 			return false;
 		}
 		this.pose(POSE_NONE);
-		if (this.time > 600 || this.position().distanceTo(spot) > 64.0) {
+		if (++this.walkingTicks > 600 || this.position().distanceTo(spot) > 64.0) {
 			this.teleportTo(spot.x, spot.y, spot.z);
-			this.time = 0;
+			this.walkingTicks = 0;
 		} else {
 			this.walkTo(spot, false);
 		}
