@@ -318,13 +318,20 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 				if (player == null || !player.isAlive() || this.time > 400) {
 					this.enter(State.FREE);
 				} else if (this.distanceTo(player) < 2.2F) {
-					player.getInventory().placeItemBackInInventory(new ItemStack(GIFTS[this.getRandom().nextInt(GIFTS.length)]));
+					this.handOver(level, player, new ItemStack(GIFTS[this.getRandom().nextInt(GIFTS.length)]));
 					this.say(player, "gift", ModSounds.HAPPY);
 					this.act(POSE_HUG, 40);
 				} else {
 					this.walkTo(player.position(), this.distanceTo(player) > 6.0F);
 				}
 			}
+		}
+	}
+
+	/** Puts an item in the player's inventory, or on the ground if there is no room. */
+	private void handOver(ServerLevel level, Player player, ItemStack stack) {
+		if (!player.getInventory().add(stack)) {
+			this.spawnAtLocation(level, stack);
 		}
 	}
 
@@ -675,7 +682,6 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 
 	private void hug(Player player) {
 		long now = this.level().getGameTime();
-		player.swing(InteractionHand.MAIN_HAND, true);
 		this.act(POSE_HUG, 40);
 		this.hearts(5);
 		this.say(player, "hug", ModSounds.HAPPY);
@@ -688,7 +694,6 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 
 	private void pat(Player player) {
 		long now = this.level().getGameTime();
-		player.swing(InteractionHand.MAIN_HAND, true);
 		this.act(POSE_PAT, 32);
 		this.hearts(2);
 		this.say(player, "pat", ModSounds.HAPPY);
@@ -754,7 +759,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 			return;
 		}
 		stack.consume(1, player);
-		player.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
+		this.handOver((ServerLevel) this.level(), player, new ItemStack(Items.GLASS_BOTTLE));
 		this.drankAt = now;
 		this.act(POSE_EAT, 32);
 		this.playSound(SoundEvents.GENERIC_DRINK.value(), 0.7F, 1.4F);
