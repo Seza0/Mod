@@ -1,0 +1,23 @@
+{
+ "bambi.ambient": {
+  "subtitle": "subtitles.bambimod.ambient",
+  "sounds": [
+   "bambimod:bambi/call1",
+   "bambimod:bambi/call2",
+   "bambimod:bambi/call3"
+  ]
+ },
+ "bambi.happy": {
+  "subtitle": "subtitles.bambimod.happy",
+  "sounds": [
+   "bambimod:bambi/happy1",
+   "bambimod:bambi/happy2"
+  ]
+ },
+ "bambi.sad": {
+  "subtitle": "subtitles.bambimod.sad",
+  "sounds": [
+   "bambimod:bambi/sad1"
+  ]
+ }
+}

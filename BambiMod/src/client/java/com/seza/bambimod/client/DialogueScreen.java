@@ -1,6 +1,7 @@
 package com.seza.bambimod.client;
 
 import com.seza.bambimod.Dialogue;
+import com.seza.bambimod.OpenDialoguePayload;
 import com.seza.bambimod.ReplyPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -21,11 +22,11 @@ public class DialogueScreen extends Screen {
 	private boolean showingReplies;
 	private boolean answered;
 
-	public DialogueScreen(int entityId, String node) {
+	public DialogueScreen(OpenDialoguePayload payload) {
 		super(Component.translatable("screen.bambimod.dialogue"));
-		this.entityId = entityId;
-		this.node = node;
-		this.line = Component.translatable("dialogue.bambimod." + node).getString();
+		this.entityId = payload.entityId();
+		this.node = payload.node();
+		this.line = Component.translatable("dialogue.bambimod." + this.node, payload.name(), payload.favorite()).getString();
 	}
 
 	private int boxWidth() {

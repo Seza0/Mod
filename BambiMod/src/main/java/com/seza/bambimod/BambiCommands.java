@@ -1,13 +1,14 @@
 package com.seza.bambimod;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Testing commands: /bambi house | where | reset */
+/** Testing commands: /bambi house | where | reset | level <0-4> | need */
 public final class BambiCommands {
 	private BambiCommands() {
 	}
@@ -26,6 +27,20 @@ public final class BambiCommands {
 					String text = data.placed ? "Bambi's house: " + data.origin.toShortString() : "No house yet";
 					context.getSource().sendSuccess(() -> Component.literal(text), false);
 					return data.placed ? 1 : 0;
+				}))
+				.then(Commands.literal("level").then(Commands.argument("level", IntegerArgumentType.integer(0, 4)).executes(context -> {
+					ServerPlayer player = context.getSource().getPlayerOrException();
+					var found = context.getSource().getLevel()
+							.getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(64.0));
+					found.forEach(bambi -> bambi.testLevel(IntegerArgumentType.getInteger(context, "level")));
+					return found.size();
+				})))
+				.then(Commands.literal("need").executes(context -> {
+					ServerPlayer player = context.getSource().getPlayerOrException();
+					var found = context.getSource().getLevel()
+							.getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(64.0));
+					found.forEach(BambiEntity::testNeed);
+					return found.size();
 				}))
 				.then(Commands.literal("reset").executes(context -> {
 					ServerPlayer player = context.getSource().getPlayerOrException();

@@ -45,6 +45,17 @@ public class BambiMod implements ModInitializer {
 			}
 		});
 
+		PayloadTypeRegistry.serverboundPlay().register(MenuRequestPayload.TYPE, MenuRequestPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(CommandPayload.TYPE, CommandPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OpenMenuPayload.TYPE, OpenMenuPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(MenuRequestPayload.TYPE, (payload, context) -> BambiEntity.openMenu(context.player()));
+		ServerPlayNetworking.registerGlobalReceiver(CommandPayload.TYPE, (payload, context) -> {
+			if (context.player().level().getEntity(payload.entityId()) instanceof BambiEntity bambi) {
+				bambi.command(context.player(), payload.command());
+			}
+		});
+
+		ModSounds.init();
 		ServerLifecycleEvents.SERVER_STARTED.register(HousePlacer::placeOnce);
 		ServerTickEvents.END_SERVER_TICK.register(HousePlacer::tick);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> BambiCommands.register(dispatcher));
