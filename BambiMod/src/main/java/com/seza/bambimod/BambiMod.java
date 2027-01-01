@@ -29,6 +29,21 @@ public class BambiMod implements ModInitializer {
 					.clientTrackingRange(10)
 					.build(BAMBI_KEY));
 
+	public static final EntityType<HunterEntity> ARCHER = hunter("hunter_archer");
+	public static final EntityType<HunterEntity> TRAPPER = hunter("hunter_trapper");
+	public static final EntityType<HunterEntity> BOSS = hunter("hunter_boss");
+
+	// A little bigger to look at than a player, but no taller than a doorway.
+	private static EntityType<HunterEntity> hunter(String name) {
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
+		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+				EntityType.Builder.<HunterEntity>of(HunterEntity::new, MobCategory.MONSTER)
+						.sized(0.6F, 1.95F)
+						.eyeHeight(1.7F)
+						.clientTrackingRange(10)
+						.build(key));
+	}
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
@@ -36,6 +51,9 @@ public class BambiMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		FabricDefaultAttributeRegistry.register(BAMBI, BambiEntity.createBambiAttributes());
+		FabricDefaultAttributeRegistry.register(ARCHER, HunterEntity.attributes(20.0, 3.0, 0.28));
+		FabricDefaultAttributeRegistry.register(TRAPPER, HunterEntity.attributes(24.0, 4.0, 0.27));
+		FabricDefaultAttributeRegistry.register(BOSS, HunterEntity.attributes(100.0, 7.0, 0.29));
 
 		PayloadTypeRegistry.clientboundPlay().register(OpenDialoguePayload.TYPE, OpenDialoguePayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(ReplyPayload.TYPE, ReplyPayload.CODEC);

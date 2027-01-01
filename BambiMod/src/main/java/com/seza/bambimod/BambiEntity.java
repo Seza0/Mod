@@ -63,7 +63,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private static final int POSE_TALK = 7;
 
 	// What she is busy with (server only).
-	private enum State { FREE, STANDING, APPROACHING, TALKING, ACTING, SLEEPING, GIFTING }
+	private enum State { FREE, STANDING, APPROACHING, TALKING, ACTING, SLEEPING, GIFTING, CARRIED, CAGED }
 
 	// Where the player told her to be.
 	private static final int TENT = 0;
@@ -111,6 +111,13 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private int points;
 	private int mode = TENT;
 	private long sleepDay = -1;
+	private long raidDay = -1;
+	private boolean bossBeaten;
+	private BlockPos camp;
+
+	// Not saved: who is carrying her off.
+	private HunterEntity captor;
+	private long cryAt;
 
 	// Not saved.
 	private State state = State.FREE;
@@ -264,10 +271,18 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 			this.tent = this.blockPosition();
 		}
 		ServerPlayer player = this.friendPlayer(level);
-		if (player != null && this.met) {
+		if (player != null && this.met && this.camp == null && this.state != State.CARRIED) {
 			this.watch(level, player);
 		}
 		switch (this.state) {
+			case CARRIED -> this.carried(level, player);
+			case CAGED -> {
+				this.pose(POSE_SIT);
+				if (player != null && this.distanceTo(player) < 10.0F && level.getGameTime() >= this.cryAt) {
+					this.cryAt = level.getGameTime() + 200;
+					this.say(player, "rescueme", ModSounds.SAD);
+				}
+			}
 			case FREE -> this.free(level, player);
 			case STANDING -> {
 				this.pose(POSE_STAND_UP);
@@ -329,6 +344,131 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		}
 	}
 
+	/** At night the hunters sometimes come; once she is adopted their leader comes too. */
+	private void tickRaids(ServerLevel level, ServerPlayer player, long now) {
+		if (this.level_() < 2 || this.bossBeaten || this.tickCount % 100 != 0) {
+			return;
+		}
+		boolean near = this.distanceTo(player) < 24.0F;
+		var hunters = level.getEntitiesOfClass(HunterEntity.class, this.getBoundingBox().inflate(24.0));
+		if (!hunters.isEmpty()) {
+			if (near && now >= this.cryAt) {
+				this.cryAt = now + 300;
+				this.say(player, "scared", ModSounds.SAD);
+			}
+			return;
+		}
+		long day = now / 24000;
+		if (this.raidDay < 0) {
+			// First sign: a warning, a few days of peace.
+			this.raidDay = day;
+			this.say(player, "footprints", ModSounds.SAD);
+		} else if (near && day >= this.raidDay + 3 && level.isDarkOutside() && !player.isSleeping()
+				&& this.state != State.SLEEPING && this.getRandom().nextInt(6) == 0) {
+			this.raidDay = day;
+			Raids.attack(level, player, this.adopted);
+			this.say(player, this.adopted ? "boss" : "raid", ModSounds.SAD);
+		}
+	}
+
+	/** Only a Bambi who is attached enough to be raided can be carried off. */
+	public boolean canBeTaken() {
+		return this.met && this.camp == null && this.state != State.CARRIED && this.level_() >= 2;
+	}
+
+	public void takenBy(HunterEntity hunter) {
+		this.captor = hunter;
+		this.enter(State.CARRIED);
+		this.setNoGravity(true);
+		if (this.level() instanceof ServerLevel level) {
+			ServerPlayer player = this.friendPlayer(level);
+			if (player != null) {
+				this.say(player, "taken", ModSounds.SAD);
+			}
+		}
+	}
+
+	/** Held by a hunter: stop them within fifteen seconds, or she ends up at their camp. */
+	private void carried(ServerLevel level, ServerPlayer player) {
+		if (this.captor == null || !this.captor.isAlive()) {
+			boolean beaten = this.captor != null && this.captor.isDeadOrDying();
+			this.captor = null;
+			if (beaten) {
+				this.setNoGravity(false);
+				this.enter(State.FREE);
+				if (player != null) {
+					this.say(player, "saved", ModSounds.HAPPY);
+				}
+			} else {
+				this.toCamp(level, player);
+			}
+			return;
+		}
+		// Held at the hunter's side while he runs away from her friend.
+		double side = Math.toRadians(this.captor.getYRot());
+		this.setPos(this.captor.getX() + Math.cos(side) * 0.6, this.captor.getY() + 0.5, this.captor.getZ() + Math.sin(side) * 0.6);
+		if (player != null && this.time % 20 == 1) {
+			this.captor.getNavigation().moveTo(2 * this.captor.getX() - player.getX(), this.captor.getY(),
+					2 * this.captor.getZ() - player.getZ(), 1.0);
+		}
+		if (this.time > 300) {
+			this.captor.discard();
+			this.captor = null;
+			this.toCamp(level, player);
+		}
+	}
+
+	private void toCamp(ServerLevel level, ServerPlayer player) {
+		this.camp = Raids.buildCamp(level, this.blockPosition());
+		this.setNoGravity(false);
+		this.enter(State.CAGED);
+		this.teleportTo(this.camp.getX() + 0.5, this.camp.getY(), this.camp.getZ() + 0.5);
+		if (player != null) {
+			player.sendSystemMessage(Component.translatable("say.bambimod.camp", this.camp.getX(), this.camp.getY(), this.camp.getZ()));
+		}
+	}
+
+	/** Her friend reaches her in the camp. */
+	private void rescue(ServerLevel level, Player player) {
+		if (!level.getEntitiesOfClass(HunterEntity.class, this.getBoundingBox().inflate(12.0), HunterEntity::isAlive).isEmpty()) {
+			this.say(player, "behind", ModSounds.SAD);
+			return;
+		}
+		this.camp = null;
+		this.mode = FOLLOW;
+		this.enter(State.FREE);
+		this.teleportTo(player.getX(), player.getY(), player.getZ());
+		this.hearts(12);
+		this.say(player, "rescued", ModSounds.HAPPY);
+		this.addPoints(30, player);
+	}
+
+	public void bossDefeated() {
+		if (!this.met) {
+			return;
+		}
+		this.bossBeaten = true;
+		if (this.level() instanceof ServerLevel level) {
+			ServerPlayer player = this.friendPlayer(level);
+			if (player != null) {
+				this.say(player, "bossdead", ModSounds.HAPPY);
+			}
+		}
+	}
+
+	public BlockPos campPos() {
+		return this.camp;
+	}
+
+	/** Testing: bring the hunters now. */
+	public void testRaid(ServerPlayer player, boolean boss) {
+		if (this.isFriend(player) && this.level() instanceof ServerLevel level) {
+			this.bossBeaten = false;
+			this.points = Math.max(this.points, LEVELS[2]);
+			Raids.attack(level, player, boss);
+		}
+	}
+
 	/** Puts an item in the player's inventory, or on the ground if there is no room. */
 	private void handOver(ServerLevel level, Player player, ItemStack stack) {
 		if (!player.getInventory().add(stack)) {
@@ -367,6 +507,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 				}
 			});
 		}
+		this.tickRaids(level, player, now);
 		if (this.adopted && this.state != State.SLEEPING) {
 			this.tickNeeds(player, now);
 		} else if (this.points >= LEVELS[4] && !this.adopted && this.state == State.FREE && near && now >= this.askMommyAt) {
@@ -608,7 +749,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	/** The G key: find her near the player and show the menu. */
 	public static void openMenu(ServerPlayer player) {
 		var found = player.level().getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(48.0),
-				bambi -> bambi.met && bambi.isFriend(player));
+				bambi -> bambi.met && bambi.isFriend(player) && bambi.camp == null && bambi.state != State.CARRIED);
 		if (found.isEmpty()) {
 			player.sendSystemMessage(Component.translatable("menu.bambimod.none"));
 			return;
@@ -619,7 +760,8 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 
 	/** A button of the menu: 0-6 are commands, 10-14 are things to talk about. */
 	public void command(ServerPlayer player, int command) {
-		if (!this.met || !this.isFriend(player) || this.distanceTo(player) > 56.0F) {
+		if (!this.met || !this.isFriend(player) || this.distanceTo(player) > 56.0F
+				|| this.camp != null || this.state == State.CARRIED) {
 			return;
 		}
 		if (command >= 10) {
@@ -714,6 +856,10 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 			if (this.state == State.FREE) {
 				this.greet(player, "start");
 			}
+		} else if (this.state == State.CARRIED) {
+			return InteractionResult.SUCCESS;
+		} else if (this.camp != null && this.isFriend(player) && this.level() instanceof ServerLevel level) {
+			this.rescue(level, player);
 		} else if (!this.isFriend(player)) {
 			this.say(player, "stranger", ModSounds.AMBIENT);
 		} else if (this.state == State.SLEEPING) {
@@ -780,6 +926,11 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		this.points = 0;
 		this.mode = TENT;
 		this.need = NEED_NONE;
+		this.camp = null;
+		this.captor = null;
+		this.raidDay = -1;
+		this.bossBeaten = false;
+		this.setNoGravity(false);
 		this.enter(State.FREE);
 	}
 
@@ -806,6 +957,12 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		output.putInt("Points", this.points);
 		output.putInt("Mode", this.mode);
 		output.putLong("SleepDay", this.sleepDay);
+		output.putLong("RaidDay", this.raidDay);
+		output.putBoolean("BossBeaten", this.bossBeaten);
+		output.putBoolean("Carried", this.state == State.CARRIED);
+		if (this.camp != null) {
+			output.store("Camp", BlockPos.CODEC, this.camp);
+		}
 		if (this.friend != null) {
 			output.store("Friend", UUIDUtil.CODEC, this.friend);
 		}
@@ -832,7 +989,16 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		this.tent = input.read("Home", BlockPos.CODEC).orElse(null);
 		this.house = input.read("House", BlockPos.CODEC).orElse(null);
 		this.bed = input.read("Bed", BlockPos.CODEC).orElse(null);
+		this.raidDay = input.getLongOr("RaidDay", -1);
+		this.bossBeaten = input.getBooleanOr("BossBeaten", false);
+		this.camp = input.read("Camp", BlockPos.CODEC).orElse(null);
 		this.setNoGravity(false);
+		if (this.camp != null) {
+			this.state = State.CAGED;
+		} else if (input.getBooleanOr("Carried", false)) {
+			// Saved while being carried off: finish the journey on the next tick.
+			this.state = State.CARRIED;
+		}
 	}
 
 	/** Nothing can hurt her (only /kill and the void), but being hit by her friend hurts her feelings. */

@@ -13,6 +13,12 @@ public final class BambiCommands {
 	private BambiCommands() {
 	}
 
+	private static int raid(ServerPlayer player, boolean boss) {
+		var found = player.level().getEntitiesOfClass(BambiEntity.class, player.getBoundingBox().inflate(64.0));
+		found.forEach(bambi -> bambi.testRaid(player, boss));
+		return found.size();
+	}
+
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("bambi")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -42,6 +48,8 @@ public final class BambiCommands {
 					found.forEach(BambiEntity::testNeed);
 					return found.size();
 				}))
+				.then(Commands.literal("raid").executes(context -> raid(context.getSource().getPlayerOrException(), false)))
+				.then(Commands.literal("boss").executes(context -> raid(context.getSource().getPlayerOrException(), true)))
 				.then(Commands.literal("reset").executes(context -> {
 					ServerPlayer player = context.getSource().getPlayerOrException();
 					var found = context.getSource().getLevel()

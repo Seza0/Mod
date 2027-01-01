@@ -122,5 +122,19 @@
   "say.bambimod.sleepy": "Zzz...",
   "say.bambimod.morning": "Good morning, %s!",
   "say.bambimod.levelup": "(Bambi trusts you more.)",
-  "say.bambimod.protect": "You kept me safe..."
+  "say.bambimod.protect": "You kept me safe...",
+  "entity.bambimod.hunter_archer": "Hunter Archer",
+  "entity.bambimod.hunter_trapper": "Hunter Trapper",
+  "entity.bambimod.hunter_boss": "The Antlered Man",
+  "say.bambimod.footprints": "%s... I saw big footprints. Like... that day.",
+  "say.bambimod.scared": "%s, I'm scared...",
+  "say.bambimod.raid": "It's THEM! The hunters!",
+  "say.bambimod.boss": "That mask... it's him. He took Mama and Papa!",
+  "say.bambimod.taken": "NO! %s! HELP!!",
+  "say.bambimod.saved": "You got me back... don't let go.",
+  "say.bambimod.camp": "The hunters took Bambi! Their camp is at %s, %s, %s.",
+  "say.bambimod.rescueme": "%s...? Is that you? I'm in here!",
+  "say.bambimod.behind": "Wait! They're still here!",
+  "say.bambimod.rescued": "You came for me... you really came, %s.",
+  "say.bambimod.bossdead": "It's over, %s. No more bad dreams."
 }
