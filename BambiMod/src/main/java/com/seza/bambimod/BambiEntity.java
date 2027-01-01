@@ -151,7 +151,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	public static AttributeSupplier.Builder createBambiAttributes() {
 		return PathfinderMob.createMobAttributes()
 				.add(Attributes.MAX_HEALTH, 20.0)
-				.add(Attributes.MOVEMENT_SPEED, 0.25)
+				.add(Attributes.MOVEMENT_SPEED, 0.3)
 				.add(Attributes.FOLLOW_RANGE, 48.0)
 				.add(Attributes.STEP_HEIGHT, 1.0);
 	}
@@ -497,7 +497,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		float distance = this.distanceTo(player);
 		boolean sneaky = (player.isCrouching() || player.isVisuallyCrawling()) && distance < 8.0F;
 		this.entityData.set(CRAWLING, sneaky);
-		if (distance > 24.0F && player.onGround()) {
+		if (distance > 16.0F && player.onGround()) {
 			this.teleportTo(player.getX(), player.getY(), player.getZ());
 		} else if (distance > 3.0F) {
 			this.pose(POSE_NONE);
@@ -515,7 +515,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private void walkTo(Vec3 spot, boolean run) {
 		this.entityData.set(RUNNING, run);
 		if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
-			double speed = this.entityData.get(CRAWLING) ? 0.5 : run ? 1.45 : 0.95;
+			double speed = this.entityData.get(CRAWLING) ? 0.5 : run ? 1.5 : 1.0;
 			this.getNavigation().moveTo(spot.x, spot.y, spot.z, speed);
 		}
 	}
@@ -628,7 +628,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 			return;
 		}
 		int level = this.level_();
-		if ((command == 0 || command == 4) && level < 1 || command == 2 && level < 2) {
+		if (command == 4 && level < 1 || command == 2 && level < 2) {
 			this.say(player, "shy", ModSounds.AMBIENT);
 			return;
 		}
@@ -644,9 +644,9 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 				this.hearts(10);
 			}
 			case 3 -> {
+				// Coming here also means staying with the player, until told otherwise.
 				this.teleportTo(player.getX(), player.getY(), player.getZ());
-				this.enter(State.FREE);
-				this.say(player, "come", ModSounds.HAPPY);
+				this.order(player, FOLLOW, "come");
 			}
 			case 4 -> this.hug(player);
 			case 5 -> this.pat(player);

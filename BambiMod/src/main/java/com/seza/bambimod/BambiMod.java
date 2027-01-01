@@ -24,8 +24,8 @@ public class BambiMod implements ModInitializer {
 	public static final ResourceKey<EntityType<?>> BAMBI_KEY = ResourceKey.create(Registries.ENTITY_TYPE, id("bambi"));
 	public static final EntityType<BambiEntity> BAMBI = Registry.register(BuiltInRegistries.ENTITY_TYPE, BAMBI_KEY,
 			EntityType.Builder.of(BambiEntity::new, MobCategory.MISC)
-					.sized(0.45F, 0.85F)
-					.eyeHeight(0.62F)
+					.sized(0.6F, 1.2F)
+					.eyeHeight(0.9F)
 					.clientTrackingRange(10)
 					.build(BAMBI_KEY));
 

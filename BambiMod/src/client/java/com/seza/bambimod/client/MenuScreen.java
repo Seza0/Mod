@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 /** The G menu: her level on top, then two tabs, commands and talking. */
 public class MenuScreen extends Screen {
 	private static final int WIDTH = 220;
-	private static final int[] NEEDS_LEVEL = {1, 0, 2, 0, 1, 0, 0};
+	private static final int[] NEEDS_LEVEL = {0, 0, 2, 0, 1, 0, 0};
 
 	private final OpenMenuPayload info;
 	private boolean talk;
