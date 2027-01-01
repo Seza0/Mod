@@ -24,10 +24,11 @@ done
 for h in hunter_archer hunter_trapper hunter_boss; do
   echo "summon bambimod:$h $x 120 $z" >&3
 done
-sleep 10
+echo "bambi base" >&3
+sleep 15
 echo "stop" >&3
 exec 3>&-
 wait $pid
 rm cmd
 grep -iE "bambi|exception|error|Done \(" server.log | head -60
-[ "$(grep -c "Summoned new" server.log)" -eq 3 ] && grep -q "house was built" server.log && grep -q "Bambi moved in" server.log && ! grep -qE "Exception|/FATAL\]" server.log
+[ "$(grep -c "Summoned new" server.log)" -eq 3 ] && grep -q "house was built" server.log && grep -q "Bambi moved in" server.log && grep -q "hunter camp built" server.log && ! grep -qE "Exception|/FATAL\]" server.log

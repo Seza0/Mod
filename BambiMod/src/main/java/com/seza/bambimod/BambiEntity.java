@@ -114,6 +114,8 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	private long raidDay = -1;
 	private boolean bossBeaten;
 	private BlockPos camp;
+	/** The cage of the base they have already built, so that there is only ever one. */
+	private BlockPos base;
 
 	// Not saved: who is carrying her off.
 	private HunterEntity captor;
@@ -419,7 +421,8 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 	}
 
 	private void toCamp(ServerLevel level, ServerPlayer player) {
-		this.camp = Raids.buildCamp(level, this.blockPosition());
+		this.camp = Raids.buildCamp(level, this.blockPosition(), this.base, this.adopted && !this.bossBeaten);
+		this.base = this.camp;
 		this.setNoGravity(false);
 		this.enter(State.CAGED);
 		this.teleportTo(this.camp.getX() + 0.5, this.camp.getY(), this.camp.getZ() + 0.5);
@@ -963,6 +966,9 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		if (this.camp != null) {
 			output.store("Camp", BlockPos.CODEC, this.camp);
 		}
+		if (this.base != null) {
+			output.store("Base", BlockPos.CODEC, this.base);
+		}
 		if (this.friend != null) {
 			output.store("Friend", UUIDUtil.CODEC, this.friend);
 		}
@@ -992,6 +998,7 @@ public class BambiEntity extends PathfinderMob implements GeoEntity {
 		this.raidDay = input.getLongOr("RaidDay", -1);
 		this.bossBeaten = input.getBooleanOr("BossBeaten", false);
 		this.camp = input.read("Camp", BlockPos.CODEC).orElse(null);
+		this.base = input.read("Base", BlockPos.CODEC).orElse(null);
 		this.setNoGravity(false);
 		if (this.camp != null) {
 			this.state = State.CAGED;

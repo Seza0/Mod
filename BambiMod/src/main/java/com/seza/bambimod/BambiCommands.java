@@ -48,6 +48,12 @@ public final class BambiCommands {
 					found.forEach(BambiEntity::testNeed);
 					return found.size();
 				}))
+				.then(Commands.literal("base").executes(context -> {
+					BlockPos cell = Raids.buildCamp(context.getSource().getLevel(),
+							BlockPos.containing(context.getSource().getPosition()), null, true);
+					context.getSource().sendSuccess(() -> Component.literal("Hunter base: " + cell.toShortString()), false);
+					return 1;
+				}))
 				.then(Commands.literal("raid").executes(context -> raid(context.getSource().getPlayerOrException(), false)))
 				.then(Commands.literal("boss").executes(context -> raid(context.getSource().getPlayerOrException(), true)))
 				.then(Commands.literal("reset").executes(context -> {
